@@ -87,7 +87,7 @@ final class DocsService {
         keptPageId: String?,
         images: [DocImage],
         context: String? = nil
-    ) async throws -> (docId: Int, resyncNeeded: Bool) {
+    ) async throws -> (docId: Int, pageId: String, resyncNeeded: Bool) {
         let pageId = keptPageId ?? UUID().uuidString
         let html = DocHTMLBridge.appendImages(images, to: DocHTMLBridge.render(text))
         let page = DocPageUpsert(id: pageId, orderKey: 1000, contentHtml: html)
@@ -105,7 +105,7 @@ final class DocsService {
         guard response.success, let savedId = response.docId?.intValue else {
             throw DocsServiceError.saveFailed(response.error ?? "Couldn't save this document.")
         }
-        return (savedId, response.resyncNeeded ?? false)
+        return (savedId, pageId, response.resyncNeeded ?? false)
     }
 
     func delete(docId: Int) async throws {

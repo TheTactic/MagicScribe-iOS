@@ -79,7 +79,12 @@ final class VoiceEditController {
             let transcript = try await speechService.transcribe(
                 fileURL: fileURL, language: languageProvider(), context: "docs"
             )
-            guard !WhisperHallucinationFilter.isHallucination(transcript) else {
+            // Silence comes back as an empty transcript (speech.php also
+            // blanks known hallucinations) — sending that on would only
+            // get edit.php's "No instruction" error, misreported below as
+            // a connection failure.
+            guard !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  !WhisperHallucinationFilter.isHallucination(transcript) else {
                 return .noMatch
             }
             if let match = DocVoiceEditExecutor.matchUndoRedo(transcript) {
@@ -91,6 +96,10 @@ final class VoiceEditController {
             return operations.isEmpty ? .noMatch : .applied(operations)
         } catch let DocsServiceError.upgradeRequired(message) {
             return .upgradeRequired(message)
+        } catch let SpeechServiceError.transcriptionFailed(message) {
+            // The server answered (e.g. a rate limit) — show its message
+            // rather than blaming the connection.
+            return .error(message)
         } catch {
             return .error("Voice edit failed — check your connection and try again.")
         }

@@ -6,11 +6,29 @@ nonisolated struct DocSummary: Decodable, Identifiable {
     let id: Int
     let title: String
     let updatedAt: String
+    /// Same moment as `updatedAt`, but timezone-safe. Nil when talking to
+    /// a server that predates the field — callers fall back to `updatedAt`.
+    let updatedDate: Date?
     let source: String
 
     enum CodingKeys: String, CodingKey {
         case id, title, source
         case updatedAt = "updated_at"
+        case updatedTimestamp = "updated_ts"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(Int.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        updatedAt = try container.decode(String.self, forKey: .updatedAt)
+        source = try container.decode(String.self, forKey: .source)
+        // PHP/PDO may send the timestamp as a number or a numeric string
+        // depending on driver settings — accept either, and never let a
+        // missing/odd value fail decoding of the whole list.
+        let seconds = (try? container.decodeIfPresent(Double.self, forKey: .updatedTimestamp))
+            ?? (try? container.decodeIfPresent(String.self, forKey: .updatedTimestamp)).flatMap { Double($0) }
+        updatedDate = seconds.map { Date(timeIntervalSince1970: $0) }
     }
 }
 

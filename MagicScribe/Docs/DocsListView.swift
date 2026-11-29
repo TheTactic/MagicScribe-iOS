@@ -139,13 +139,28 @@ struct DocsListView: View {
                 Text(doc.title)
                     .font(.headline)
                     .foregroundStyle(Color.magicNavy)
-                Text(doc.updatedAt)
+                Text(updatedText(for: doc))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
         }
         .padding(.vertical, 4)
+    }
+
+    /// "Today, 3:36 PM" / "Yesterday, 9:02 AM" / "Nov 24, 2026" — falls
+    /// back to the raw server string only if the server didn't send a
+    /// timestamp.
+    private func updatedText(for doc: DocSummary) -> String {
+        guard let date = doc.updatedDate else { return doc.updatedAt }
+        let calendar = Calendar.current
+        let time = date.formatted(date: .omitted, time: .shortened)
+        if calendar.isDateInToday(date) {
+            return "Today, \(time)"
+        } else if calendar.isDateInYesterday(date) {
+            return "Yesterday, \(time)"
+        }
+        return date.formatted(date: .abbreviated, time: .omitted)
     }
 
     private func loadDocs() async {
