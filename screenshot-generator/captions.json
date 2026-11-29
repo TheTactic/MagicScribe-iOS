@@ -1,0 +1,35 @@
+{
+  "inputDir": "~/Desktop/MagicScribe-Screenshots",
+  "frames": [
+    {
+      "file": "02-voice-edit.png",
+      "headline": "Just *say* what to change",
+      "subheading": "Edit out loud — no typing, no tapping."
+    },
+    {
+      "file": "03-dictation.png",
+      "headline": "Talk. It *writes.*",
+      "subheading": "Dictation that fixes misheard words as you go."
+    },
+    {
+      "file": "01-hero-document.png",
+      "headline": "Format without *touching* the screen",
+      "subheading": "Say “magic heading” or “magic bold” mid-sentence."
+    },
+    {
+      "file": "04-formatting.png",
+      "headline": "Polished in a *few taps*",
+      "subheading": "Headings, fonts, colour and lists when you want them."
+    },
+    {
+      "file": "05-my-docs.png",
+      "headline": "Your work, *always saved*",
+      "subheading": "Autosave keeps every document on your iPhone and the web."
+    },
+    {
+      "file": "06-welcome.png",
+      "headline": "Start *free* in seconds",
+      "subheading": "10 minutes of dictation every month, on us."
+    }
+  ]
+}

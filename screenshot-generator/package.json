@@ -1,0 +1,13 @@
+{
+  "name": "magicscribe-screenshot-generator",
+  "private": true,
+  "type": "module",
+  "description": "Renders MagicScribe App Store screenshots (iPhone 6.9\", 1320x2868) from raw simulator captures.",
+  "scripts": {
+    "preview": "node generate.mjs preview",
+    "export": "node generate.mjs export"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

@@ -1,0 +1,127 @@
+/* Playwright's WebKit ignores the `ui-rounded` keyword, so SF Pro Rounded is
+   loaded straight from macOS's own font file (variable font, all weights). */
+@font-face {
+  font-family: "MagicScribe Rounded";
+  src: url("file:///System/Library/Fonts/SFNSRounded.ttf");
+  font-weight: 100 1000;
+}
+
+/* ==========================================================================
+   MagicScribe App Store frames — everything adjustable lives in :root.
+   Brand colours come from the iOS app (MagicScribe/DesignSystem/BrandColors.swift).
+   ========================================================================== */
+:root {
+  /* --- Brand colours (BrandColors.swift) -------------------------------- */
+  --brand-navy: #1A1A2E;        /* magicNavy */
+  --brand-blue: #4A90E2;        /* magicBlue */
+  --brand-blue-deep: #386CAA;   /* magicBlueButton */
+  --brand-gold: #F6C752;        /* magicGold (for use on dark backgrounds) */
+
+  /* --- Background panorama ---------------------------------------------- */
+  --bg-edge: var(--brand-navy);         /* panorama ends */
+  --bg-middle: #1F2A4A;                 /* navy blended toward blue, mid-panorama */
+  --bg-bottom-shade: rgba(8, 8, 20, 0.45); /* darkens toward the bottom edge */
+  --glow-primary: rgba(74, 144, 226, 0.34);  /* brand blue glow */
+  --glow-accent: rgba(246, 199, 82, 0.14);   /* brand gold glow */
+  --glow-radius: 900px;
+  --grain-opacity: 0.07;
+
+  /* --- Voice motif (sound waves + ripples) ------------------------------ */
+  --motif-color: #FFFFFF;
+  --motif-opacity: 0.09;
+  --motif-accent: var(--brand-gold);    /* one wave line in gold */
+  --motif-accent-opacity: 0.22;
+  --motif-stroke-width: 2.5px;
+  --motif-y: 690px;                     /* vertical centre of the wave band (sits between caption and phone) */
+  --motif-amplitude: 0.55;              /* 0 = flat, 1 = full swell, 1.5 = livelier */
+  --ripple-opacity: 0.05;               /* concentric rings; 0 hides them */
+
+  /* --- Typography ------------------------------------------------------- */
+  /* The app has no custom brand typeface — it uses Apple's system font
+     everywhere — so there are three options; preview.html shows each.
+     Pick one by pointing --font-display at it. */
+  --font-option-system: -apple-system, "SF Pro Display", system-ui, sans-serif;  /* matches the app */
+  --font-option-rounded: "MagicScribe Rounded", ui-rounded, -apple-system, sans-serif;
+  --font-option-serif: ui-serif, "New York", Georgia, serif;
+  --font-display: var(--font-option-system);
+
+  --headline-size: 118px;
+  --headline-weight: 800;
+  --headline-color: #FFFFFF;
+  --headline-accent: var(--brand-gold);  /* *starred* words in captions.json */
+  --sub-size: 50px;
+  --sub-weight: 500;
+  --sub-color: rgba(255, 255, 255, 0.74);
+  --header-top: 150px;                   /* caption block is centred between this and the wave band */
+
+  /* --- Phone frame ------------------------------------------------------ */
+  --phone-screen-width: 1000px;          /* screenshot is scaled to this width */
+  --phone-top: 760px;                    /* bottom runs ~100px past the frame edge */
+  --phone-bezel: 16px;
+  --phone-bezel-color: #15151C;
+  --phone-screen-radius: 142px;
+  --phone-shadow: 0 70px 140px rgba(0, 0, 0, 0.5), 0 20px 50px rgba(0, 0, 0, 0.35);
+  --phone-island-display: block;         /* none = hide the Dynamic Island */
+}
+
+/* ==========================================================================
+   Layout — normally no need to edit below.
+   ========================================================================== */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1320px; height: 2868px; overflow: hidden; background: var(--bg-edge); }
+body { position: relative; font-family: var(--font-display); -webkit-font-smoothing: antialiased; }
+
+.panorama {
+  position: absolute; top: 0; height: 2868px;
+  background:
+    linear-gradient(180deg, transparent 35%, var(--bg-bottom-shade) 100%),
+    linear-gradient(100deg, var(--bg-edge) 0%, var(--bg-middle) 50%, var(--bg-edge) 100%);
+}
+.glows { position: absolute; inset: 0; }
+.motif { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.motif .ripples circle { fill: none; stroke: var(--motif-color); stroke-width: var(--motif-stroke-width); opacity: var(--ripple-opacity); }
+.waves {
+  position: absolute; left: 0; top: calc(var(--motif-y) - 300px); height: 600px;
+  transform: scaleY(var(--motif-amplitude)); transform-origin: center;
+}
+.waves path { fill: none; stroke: var(--motif-color); stroke-width: var(--motif-stroke-width); opacity: var(--motif-opacity); vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.waves path.accent { stroke: var(--motif-accent); opacity: var(--motif-accent-opacity); }
+
+.grain {
+  position: absolute; inset: 0; opacity: var(--grain-opacity); mix-blend-mode: overlay; pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  background-size: 320px 320px;
+}
+
+/* Caption block is centred in the space above the phone (between
+   --header-top and the wave band), so one- and two-line headlines both sit
+   balanced rather than leaving a gap under short ones. */
+.header {
+  position: absolute; top: var(--header-top); left: 100px; right: 100px;
+  height: calc(var(--motif-y) - var(--header-top) - 40px);
+  display: flex; flex-direction: column; justify-content: center; text-align: center;
+}
+.headline {
+  font-size: var(--headline-size); font-weight: var(--headline-weight); color: var(--headline-color);
+  line-height: 1.04; letter-spacing: -0.025em; text-wrap: balance;
+}
+.headline em { font-style: normal; color: var(--headline-accent); }
+.subheading {
+  margin-top: 34px; font-size: var(--sub-size); font-weight: var(--sub-weight); color: var(--sub-color);
+  line-height: 1.25; letter-spacing: -0.005em; text-wrap: balance;
+}
+
+.phone {
+  position: absolute; left: 50%; top: var(--phone-top); transform: translateX(-50%);
+  padding: var(--phone-bezel); background: var(--phone-bezel-color);
+  border-radius: calc(var(--phone-screen-radius) + var(--phone-bezel));
+  box-shadow: var(--phone-shadow), inset 0 0 0 2px rgba(255, 255, 255, 0.08), 0 0 0 1.5px rgba(0, 0, 0, 0.55);
+}
+.phone img { display: block; width: var(--phone-screen-width); height: auto; border-radius: var(--phone-screen-radius); }
+.phone .island {
+  display: var(--phone-island-display);
+  position: absolute; left: 50%; transform: translateX(-50%);
+  top: calc(var(--phone-bezel) + 0.0186 * var(--phone-screen-width));
+  width: calc(0.2165 * var(--phone-screen-width)); height: calc(0.0636 * var(--phone-screen-width));
+  border-radius: 999px; background: #000;
+}
