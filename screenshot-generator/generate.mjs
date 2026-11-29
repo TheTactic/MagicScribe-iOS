@@ -1,7 +1,7 @@
 // MagicScribe App Store screenshot generator.
 //
 //   npm run preview   validate inputs, build frames + preview.html, open it
-//   npm run export    the same, then render every frame to out/*.png
+//   npm run export    the same, then render every frame to out/<width>x<height>/*.png (sizes: captions.json)
 //
 // Captions and frame order: captions.json. Look and feel: theme.css.
 import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
