@@ -11,7 +11,9 @@ struct VerifyEmailView: View {
     /// real signal the email almost certainly never arrived, not a guess.
     var initialDeliveryFailed: Bool = false
     let onVerified: () -> Void
-    let onDismiss: () -> Void
+    /// The only way off this screen besides verifying — verification is
+    /// required (see OnboardingCoordinator.useDifferentEmail).
+    let onUseDifferentEmail: () -> Void
 
     @State private var code = ""
     @State private var isSubmitting = false
@@ -112,7 +114,7 @@ struct VerifyEmailView: View {
                 .font(.footnote)
                 .disabled(isResending || resendCooldown > 0)
 
-                Button("Skip for now", action: onDismiss)
+                Button("Use a different email", action: onUseDifferentEmail)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -151,7 +153,7 @@ struct VerifyEmailView: View {
         do {
             let failed = try await authService.resendVerificationCode()
             if failed {
-                deliveryWarning = "That attempt had the same problem — this address may be bouncing. Double-check it, or tap Skip for now."
+                deliveryWarning = "That attempt had the same problem — this address may be bouncing. Double-check it, or tap Use a different email."
             } else {
                 resendConfirmation = "A new code is on its way."
             }
@@ -177,5 +179,5 @@ struct VerifyEmailView: View {
 }
 
 #Preview {
-    VerifyEmailView(email: "alex@example.com", onVerified: {}, onDismiss: {})
+    VerifyEmailView(email: "alex@example.com", onVerified: {}, onUseDifferentEmail: {})
 }

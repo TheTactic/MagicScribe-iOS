@@ -23,7 +23,7 @@ struct OnboardingFlowView: View {
                     email: coordinator.signupEmail,
                     initialDeliveryFailed: coordinator.initialEmailDeliveryFailed,
                     onVerified: { coordinator.verifyEmailSucceeded() },
-                    onDismiss: { coordinator.skipEmailVerification() }
+                    onUseDifferentEmail: { coordinator.useDifferentEmail() }
                 )
             case .appPreview:
                 AppPreviewView(coordinator: coordinator)

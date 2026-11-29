@@ -71,8 +71,19 @@ final class OnboardingCoordinator {
         currentStep = .appPreview
     }
 
-    func skipEmailVerification() {
-        currentStep = .appPreview
+    /// Verification is required — the backend rejects unverified accounts
+    /// for everything outside the onboarding demo, so letting someone skip
+    /// it only led to a broken-looking My Docs later. The one way out of the
+    /// verify screen is for a mistyped/undeliverable address: sign out of
+    /// that unverified account and sign up again with the right email.
+    func useDifferentEmail() {
+        KeychainTokenStore().deleteToken()
+        signupEmail = ""
+        emailVerified = false
+        initialEmailDeliveryFailed = false
+        currentUserPlan = nil
+        state.cachedEmailVerified = false
+        currentStep = .signup
     }
 
     /// Celebration only fires if the demo was actually completed, not just
