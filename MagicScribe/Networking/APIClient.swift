@@ -94,7 +94,7 @@ actor APIClient {
     }
 
     private func send<Response: Decodable>(_ request: URLRequest) async throws -> Response {
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await session.data(for: request, delegate: SameHostAuthRedirectDelegate())
         guard let httpResponse = response as? HTTPURLResponse else {
             throw APIError.invalidResponse
         }
@@ -119,6 +119,38 @@ actor APIClient {
         } catch {
             throw APIError.decoding
         }
+    }
+}
+
+/// Production's .htaccess 301-redirects every GET for `*.php` to its
+/// extension-less URL (api/docs.php -> api/docs), and URLSession drops the
+/// Authorization header when it follows a redirect — so every GET
+/// (docs list, doc load) arrived unauthenticated and 401'd. Local XAMPP
+/// skips that rule, which is why it only broke against production.
+/// Re-attaches the token, but only for a redirect to the same host over
+/// HTTPS, so it can never leak to another site.
+// Completion-handler form on purpose: the async variant of this delegate
+// method crashes the compiler (SILGen) under this target's MainActor
+// default isolation.
+private nonisolated final class SameHostAuthRedirectDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        guard let original = task.originalRequest,
+              let auth = original.value(forHTTPHeaderField: "Authorization"),
+              let newURL = request.url,
+              newURL.scheme == "https",
+              newURL.host == original.url?.host else {
+            completionHandler(request)
+            return
+        }
+        var redirected = request
+        redirected.setValue(auth, forHTTPHeaderField: "Authorization")
+        completionHandler(redirected)
     }
 }
 
