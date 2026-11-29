@@ -48,6 +48,7 @@ extension AttributeScopes {
     struct DocsHeadingScope: AttributeScope {
         let headingLevel: DocsHeadingLevelAttribute
         let listKind: DocsListKindAttribute
+        let listMarker: DocsListMarkerAttribute
         let fontFamily: DocsFontFamilyAttribute
         let fontSizePx: DocsFontSizeAttribute
     }
@@ -247,6 +248,7 @@ enum DocHTMLBridge {
         if result.characters.last == "\n" {
             result.removeSubrange(result.index(beforeCharacter: result.endIndex)..<result.endIndex)
         }
+        DocListMarkers.sync(&result)
         return result
     }
 
@@ -260,6 +262,9 @@ enum DocHTMLBridge {
     }
 
     static func render(_ text: AttributedString) -> String {
+        // Visible "• "/"1. " markers are display-only — the <ul>/<ol>
+        // wrapping below is what actually encodes the list.
+        let text = DocListMarkers.stripped(text)
         var paragraphs: [ParagraphInfo] = []
         var paragraphRun = AttributedString()
 

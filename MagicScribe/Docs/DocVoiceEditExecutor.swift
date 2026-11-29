@@ -58,8 +58,13 @@ nonisolated enum DocVoiceEditExecutor {
         return ranges
     }
 
+    /// Built from the marker-free text so Claude never sees (or targets)
+    /// the editor's display-only list markers. Stripping removes characters
+    /// only within paragraphs, so chunk N still lines up with paragraph N
+    /// of the real text that the operations are applied to.
     static func chunks(from text: AttributedString) -> [EditChunk] {
-        paragraphRanges(in: text).enumerated().map { index, range in
+        let text = DocListMarkers.stripped(text)
+        return paragraphRanges(in: text).enumerated().map { index, range in
             EditChunk(id: index + 1, text: String(text[range].characters))
         }
     }

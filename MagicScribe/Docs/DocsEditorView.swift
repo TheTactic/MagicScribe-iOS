@@ -28,6 +28,10 @@ struct DocsEditorView: View {
     /// real Docs tab has no concept of "skip," only onboarding does.
     let onSkipped: (() -> Void)?
 
+    /// The document's server id — starts as `docId`, but a new document
+    /// only gets one from its first save. Every later save (including
+    /// autosave) must reuse it, or each save creates another new document.
+    @State private var savedDocId: Int?
     @State private var title: String = "Untitled Document"
     @State private var text = AttributedString()
     @State private var selection = AttributedTextSelection()
@@ -81,6 +85,7 @@ struct DocsEditorView: View {
         self.onSaved = onSaved
         self.isOnboardingDemo = isOnboardingDemo
         self.onSkipped = onSkipped
+        _savedDocId = State(initialValue: docId)
         _isLoading = State(initialValue: docId != nil)
     }
 
@@ -89,14 +94,15 @@ struct DocsEditorView: View {
     // Swift type-checker time out in Preview's slower compile mode. Two
     // independently-inferred chains, not one giant one.
     var body: some View {
+        // The message itself is the alert title: errorMessage carries
+        // dictation, Voice Edit, upload, and load errors as well as save
+        // failures, so a fixed "Couldn't save" title was wrong for most.
         editorBody
             .alert(
-                "Couldn't save",
+                errorMessage ?? "",
                 isPresented: isErrorAlertPresented
             ) {
                 Button("OK", role: .cancel) {}
-            } message: {
-                Text(errorMessage ?? "")
             }
             .alert(
                 "This document changed elsewhere",
@@ -119,13 +125,15 @@ struct DocsEditorView: View {
                         .font(.headline)
                         .padding()
 
-                    if let saveStatusCaption {
-                        Text(saveStatusCaption)
-                            .font(.caption)
-                            .foregroundStyle(saveStatus == .failed ? .red : .secondary)
-                            .padding(.horizontal)
-                            .padding(.bottom, 8)
-                    }
+                    // Always laid out (just hidden while idle) so the first
+                    // autosave doesn't shove the toolbar down mid-tap.
+                    Text(saveStatusCaption ?? " ")
+                        .font(.caption)
+                        .foregroundStyle(saveStatus == .failed ? .red : .secondary)
+                        .opacity(saveStatusCaption == nil ? 0 : 1)
+                        .accessibilityHidden(saveStatusCaption == nil)
+                        .padding(.horizontal)
+                        .padding(.bottom, 8)
 
                     imageGalleryStrip
 
@@ -194,7 +202,16 @@ struct DocsEditorView: View {
         .sheet(item: $viewingImage) { image in
             imageViewerSheet(image)
         }
-        .onChange(of: text) { scheduleAutosave() }
+        .onChange(of: text) { previous, _ in
+            DocListMarkers.continueListIfNeeded(previous: previous, text: &text, selection: &selection)
+            // Re-sync list markers after any edit (typing, toggling a
+            // list, undo, Voice Edit). Only mutates when something's out
+            // of sync, so the resulting onChange is a no-op pass.
+            if DocListMarkers.needsSync(text) {
+                text.transform(updating: &selection) { DocListMarkers.sync(&$0) }
+            }
+            scheduleAutosave()
+        }
         .onChange(of: title) { scheduleAutosave() }
         .onChange(of: images) { scheduleAutosave() }
         .onChange(of: selectedPhotoItem) {
@@ -648,7 +665,7 @@ struct DocsEditorView: View {
                     errorMessage = "Couldn't find that text to edit."
                 }
             case .noMatch:
-                errorMessage = "Didn't catch an edit instruction — try again."
+                errorMessage = "Didn't catch that — try again."
             case .upgradeRequired(let message):
                 errorMessage = message
             case .error(let message):
@@ -717,10 +734,11 @@ struct DocsEditorView: View {
         defer { if !isAutosave { isSaving = false } }
         do {
             let result = try await docsService.save(
-                docId: docId, title: title, text: text, keptPageId: keptPageId, images: images,
+                docId: savedDocId, title: title, text: text, keptPageId: keptPageId, images: images,
                 context: isOnboardingDemo ? "ios_onboarding_demo_docs" : nil
             )
-            keptPageId = keptPageId ?? String(result.docId)
+            savedDocId = result.docId
+            keptPageId = result.pageId
             saveStatus = .saved
             if result.resyncNeeded && !isAutosave {
                 resyncMessage = "This document changed elsewhere since you opened it."
