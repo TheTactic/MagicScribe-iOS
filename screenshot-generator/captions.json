@@ -1,5 +1,17 @@
 {
   "inputDir": "~/Desktop/MagicScribe-Screenshots",
+  "sizes": [
+    {
+      "width": 1206,
+      "height": 2622,
+      "slot": "iPhone (required, Dynamic Island medium)"
+    },
+    {
+      "width": 1320,
+      "height": 2868,
+      "slot": "iPhone larger display (optional)"
+    }
+  ],
   "frames": [
     {
       "file": "02-voice-edit.png",

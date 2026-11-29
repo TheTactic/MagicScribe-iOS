@@ -163,7 +163,7 @@ function previewHtml() {
   iframe { border: 0; transform-origin: 0 0; display: block; pointer-events: none; }
   ol { padding-left: 20px; color: #cfcfe0; } li { margin: 4px 0; } li b { color: #fff; } li span { color: #9a9ab0; }
 </style></head><body>
-  <h1>MagicScribe — App Store frames (iPhone 6.9", ${W}×${H})</h1>
+  <h1>MagicScribe — App Store frames (exports: ${sizes.map((s) => `${s.width}×${s.height}`).join(", ")})</h1>
   <p class="note">Open in Safari for exact font rendering (exports render with WebKit). Edit <code>captions.json</code> / <code>theme.css</code>, re-run <code>npm run preview</code>, then <code>npm run export</code>.</p>
 
   <h2>1 · Font options — brand typeface isn't defined in the codebase</h2>
@@ -188,8 +188,10 @@ function screenshotPainted(path) {
   // An unpainted <img> leaves the bezel's near-black showing through. Real
   // screenshots can be almost all one colour (e.g. a white welcome screen),
   // so test "is it still the dark empty frame", not "is it varied".
+  // Sampled proportionally so it works at every export size.
   let dark = 0, total = 0;
-  for (let y = 1000; y < 2800; y += 90) for (let x = 220; x < 1100; x += 80) {
+  for (let fy = 0.35; fy < 0.97; fy += 0.03) for (let fx = 0.17; fx < 0.83; fx += 0.06) {
+    const x = Math.floor(fx * img.width), y = Math.floor(fy * img.height);
     const i = (y * img.width + x) * img.channels;
     if (img.data[i] < 40 && img.data[i + 1] < 40 && img.data[i + 2] < 48) dark++;
     total++;
@@ -197,14 +199,32 @@ function screenshotPainted(path) {
   return dark / total < 0.9;
 }
 
+// Export sizes come from captions.json "sizes". The layout is always designed
+// at 1320px wide; other sizes are the same layout zoomed in the browser and
+// rendered natively at that resolution (sharp text/vectors, no resampling of
+// the finished image). Height is extended or trimmed to the target's exact
+// aspect ratio — the phone runs off the bottom edge, so it absorbs the
+// fraction-of-a-percent difference.
+const sizes = (config.sizes ?? [{ width: W, height: H }]).map(({ width, height }) => ({ width, height }));
+
 async function exportPngs() {
   const { webkit } = await import('playwright');
-  mkdirSync(OUT, { recursive: true });
   const browser = await webkit.launch();
-  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+  for (const size of sizes) await exportSize(browser, size);
+  await browser.close();
+}
+
+async function exportSize(browser, { width, height }) {
+  const scale = width / W;
+  const dir = join(OUT, `${width}x${height}`);
+  mkdirSync(dir, { recursive: true });
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
   for (const [i, f] of frames.entries()) {
     const name = frameName(i, f);
     await page.goto(pathToFileURL(join(BUILD, `${name}.html`)).href);
+    if (scale !== 1 || height / scale !== H) {
+      await page.addStyleTag({ content: `html { zoom: ${scale}; } :root { --canvas-h: ${height / scale}px; }` });
+    }
     // WebKit can report a large file:// image as loaded before it has been
     // decoded and painted, which captured an empty phone. Wait for load +
     // decode + two frames, then verify the pixels and retry if still blank.
@@ -214,7 +234,7 @@ async function exportPngs() {
       await Promise.all([...document.images].map((img) => img.decode().catch(() => {})));
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     });
-    const out = join(OUT, `${name}.png`);
+    const out = join(dir, `${name}.png`);
     for (let attempt = 1; ; attempt++) {
       await page.screenshot({ path: out, type: 'png' });
       if (screenshotPainted(out)) break;
@@ -223,10 +243,10 @@ async function exportPngs() {
     }
     stripAlpha(out); // App Store Connect rejects screenshots with an alpha channel
     const info = readPngInfo(out);
-    if (info.width !== W || info.height !== H || info.colorType !== 2) throw new Error(`${out}: unexpected output ${info.width}x${info.height} type ${info.colorType}`);
+    if (info.width !== width || info.height !== height || info.colorType !== 2) throw new Error(`${out}: unexpected output ${info.width}x${info.height} type ${info.colorType}`);
     console.log(`✓ ${out}`);
   }
-  await browser.close();
+  await page.close();
 }
 
 const command = process.argv[2] || 'preview';

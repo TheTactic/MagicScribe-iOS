@@ -68,11 +68,11 @@
    Layout — normally no need to edit below.
    ========================================================================== */
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { width: 1320px; height: 2868px; overflow: hidden; background: var(--bg-edge); }
+html, body { width: 1320px; height: var(--canvas-h, 2868px); overflow: hidden; background: var(--bg-edge); }
 body { position: relative; font-family: var(--font-display); -webkit-font-smoothing: antialiased; }
 
 .panorama {
-  position: absolute; top: 0; height: 2868px;
+  position: absolute; top: 0; height: 100%;
   background:
     linear-gradient(180deg, transparent 35%, var(--bg-bottom-shade) 100%),
     linear-gradient(100deg, var(--bg-edge) 0%, var(--bg-middle) 50%, var(--bg-edge) 100%);
