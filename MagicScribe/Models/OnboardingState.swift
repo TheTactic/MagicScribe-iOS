@@ -14,7 +14,19 @@ struct OnboardingState {
         static let hasCompletedOnboarding = "onboarding.hasCompletedOnboarding"
         static let didDeclinePaywall = "onboarding.didDeclinePaywall"
         static let cachedEmailVerified = "onboarding.cachedEmailVerified"
+        static let hasSeenIntro = "onboarding.hasSeenIntro"
     }
+
+    /// The animated first-launch intro (IntroView) plays once per install.
+    /// Deliberately not reset by sign-out, unlike the flags below.
+    var hasSeenIntro: Bool {
+        get { defaults.bool(forKey: Keys.hasSeenIntro) }
+        nonmutating set { defaults.set(newValue, forKey: Keys.hasSeenIntro) }
+    }
+
+    /// First launch after install only — someone who has already been through
+    /// onboarding (e.g. updating from a build without the intro) never sees it.
+    var shouldShowIntro: Bool { !hasSeenIntro && !hasCompletedOnboarding }
 
     var hasCompletedOnboarding: Bool {
         get { defaults.bool(forKey: Keys.hasCompletedOnboarding) }
