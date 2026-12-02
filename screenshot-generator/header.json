@@ -1,0 +1,18 @@
+{
+  "screenshot": "03-dictation.png",
+  "chosen": 1,
+  "phrases": [
+    "Speak it. *See it written.*",
+    "Your voice, *in writing.*",
+    "From voice to *polished page*"
+  ],
+  "documentText": {
+    "heading": "Q3 Team Update",
+    "lines": [
+      "The kickoff is on **Thursday** at 10am.",
+      "Please review the plan before Friday.",
+      "• Launched onboarding two weeks early",
+      "• Satisfaction up 18% this quarter"
+    ]
+  }
+}
