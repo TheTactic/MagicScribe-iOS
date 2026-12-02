@@ -32,7 +32,7 @@
   --motif-accent: var(--brand-gold);    /* one wave line in gold */
   --motif-accent-opacity: 0.22;
   --motif-stroke-width: 2.5px;
-  --motif-y: 690px;                     /* vertical centre of the wave band (sits between caption and phone) */
+  --motif-y: 865px;                     /* vertical centre of the wave band — just above the phone, below the caption */
   --motif-amplitude: 0.55;              /* 0 = flat, 1 = full swell, 1.5 = livelier */
   --ripple-opacity: 0.05;               /* concentric rings; 0 hides them */
 
@@ -45,18 +45,30 @@
   --font-option-serif: ui-serif, "New York", Georgia, serif;
   --font-display: var(--font-option-system);
 
+  /* Headline: max two lines, breaks set with \n in captions.json (never auto-wrapped). */
   --headline-size: 118px;
-  --headline-weight: 800;
+  --headline-weight: 800;                /* 700 = bold, 800 = extra-bold */
+  --headline-tracking: -0.02em;
+  --headline-leading: 1.05;
   --headline-color: #FFFFFF;
-  --headline-accent: var(--brand-gold);  /* *starred* words in captions.json */
-  --sub-size: 50px;
-  --sub-weight: 500;
-  --sub-color: rgba(255, 255, 255, 0.74);
-  --header-top: 150px;                   /* caption block is centred between this and the wave band */
+  --headline-accent: var(--brand-gold);  /* *starred* words in captions.json (max 2 per headline) */
+  --sub-size: 50px;                      /* one line only — export fails if it doesn't fit */
+  --sub-weight: 400;
+  --sub-color: rgba(255, 255, 255, 0.70);
+  --header-top: 240px;                   /* generous top padding; header is centred between this and the phone */
+
+  /* Pill label above the headline — text set once in captions.json ("pill"),
+     identical on every frame. Remove "pill" there to hide it. */
+  --pill-color: var(--brand-gold);
+  --pill-size: 34px;
+  --pill-weight: 600;
+  --pill-border: rgba(246, 199, 82, 0.45);
+  --pill-fill: rgba(246, 199, 82, 0.08);
+  --pill-gap: 44px;                      /* space between pill and headline */
 
   /* --- Phone frame ------------------------------------------------------ */
   --phone-screen-width: 1000px;          /* screenshot is scaled to this width */
-  --phone-top: 760px;                    /* bottom runs ~100px past the frame edge */
+  --phone-top: 860px;                    /* bottom runs ~200px past the frame edge */
   --phone-bezel: 16px;
   --phone-bezel-color: #15151C;
   --phone-screen-radius: 142px;
@@ -93,22 +105,35 @@ body { position: relative; font-family: var(--font-display); -webkit-font-smooth
   background-size: 320px 320px;
 }
 
-/* Caption block is centred in the space above the phone (between
-   --header-top and the wave band), so one- and two-line headlines both sit
-   balanced rather than leaving a gap under short ones. */
+/* Caption block (pill, headline, subheading) is centred in the space between
+   --header-top and the phone, so one- and two-line headlines both sit
+   balanced with room to breathe above the phone. */
 .header {
   position: absolute; top: var(--header-top); left: 100px; right: 100px;
-  height: calc(var(--motif-y) - var(--header-top) - 40px);
-  display: flex; flex-direction: column; justify-content: center; text-align: center;
+  height: calc(var(--phone-top) - var(--header-top) - 130px);
+  display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
 }
+/* No boxes, banners or text shadows on any header text. */
+.pill {
+  display: inline-flex; align-items: center; gap: 14px;
+  margin-bottom: var(--pill-gap); padding: 12px 28px 12px 24px; border-radius: 999px;
+  border: 2px solid var(--pill-border); background: var(--pill-fill);
+  color: var(--pill-color); font-size: var(--pill-size); font-weight: var(--pill-weight);
+  letter-spacing: 0.01em; line-height: 1; white-space: nowrap;
+}
+.pill svg { width: 1.05em; height: 1.05em; flex: none; }
+.pill svg rect { fill: currentColor; }
 .headline {
   font-size: var(--headline-size); font-weight: var(--headline-weight); color: var(--headline-color);
-  line-height: 1.04; letter-spacing: -0.025em; text-wrap: balance;
+  line-height: var(--headline-leading); letter-spacing: var(--headline-tracking);
 }
+/* Each line is exactly as written in captions.json — never auto-wrapped.
+   max-content width lets the generator detect a line that doesn't fit. */
+.headline .line { display: block; width: max-content; margin: 0 auto; white-space: nowrap; }
 .headline em { font-style: normal; color: var(--headline-accent); }
 .subheading {
   margin-top: 34px; font-size: var(--sub-size); font-weight: var(--sub-weight); color: var(--sub-color);
-  line-height: 1.25; letter-spacing: -0.005em; text-wrap: balance;
+  line-height: 1.25; letter-spacing: -0.005em; white-space: nowrap; width: max-content;
 }
 
 .phone {

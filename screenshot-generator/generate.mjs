@@ -34,6 +34,11 @@ function validate() {
     } else if (minAlpha(path) < 255) {
       problems.push(`frame ${i + 1}: ${f.file} has transparent pixels — expected a raw, opaque capture`);
     }
+    const lines = f.headline.split('\n');
+    if (lines.length > 2) problems.push(`frame ${i + 1}: headline has ${lines.length} lines — max 2 (break lines with \\n)`);
+    const highlights = (f.headline.match(/\*[^*]+\*/g) || []).length;
+    if (highlights > 2) problems.push(`frame ${i + 1}: headline has ${highlights} highlighted phrases — max 2`);
+    if (f.subheading && f.subheading.includes('\n')) problems.push(`frame ${i + 1}: subheading must be one line`);
     const words = f.headline.replace(/\*/g, '').trim().split(/\s+/).length;
     if (words > 5) warnings.push(`frame ${i + 1}: headline is ${words} words (aim for 5 or fewer)`);
   }
@@ -96,6 +101,14 @@ function glows() {
 // ------------------------------------------------------------------- frames
 const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const withAccents = (s) => escapeHtml(s).replace(/\*(.+?)\*/g, '<em>$1</em>');
+// One <span class="line"> per \n-separated line in captions.json — breaks are
+// deliberate, never left to auto-wrap.
+const headlineLines = (s) => s.split('\n').map((line) => `<span class="line">${withAccents(line)}</span>`).join('');
+
+// Tiny waveform icon for the pill (bars, drawn in the pill's colour).
+const WAVE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true">${[[2, 9, 6], [7, 5, 14], [12, 2, 20], [17, 6, 12], [22, 9, 6]]
+  .map(([x, y, h]) => `<rect x="${x - 1.25}" y="${y}" width="2.5" height="${h}" rx="1.25"/>`).join('')}</svg>`;
+const pillHtml = () => (config.pill ? `<div class="pill">${WAVE_ICON}<span>${escapeHtml(config.pill)}</span></div>` : '');
 
 function frameHtml(i, f) {
   const shot = pathToFileURL(join(inputDir, f.file)).href;
@@ -117,7 +130,8 @@ function frameHtml(i, f) {
   </div>
   <div class="grain"></div>
   <div class="header">
-    <h1 class="headline">${withAccents(f.headline)}</h1>
+    ${pillHtml()}
+    <h1 class="headline">${headlineLines(f.headline)}</h1>
     ${f.subheading ? `<p class="subheading">${withAccents(f.subheading)}</p>` : ''}
   </div>
   <div class="phone"><img src="${shot}" alt="" decoding="sync" loading="eager"><div class="island"></div></div>
@@ -177,7 +191,7 @@ function previewHtml() {
   <div class="row seamless">${frames.map((f, i) => tile(i, f)).join('')}</div>
 
   <h2>Captions</h2>
-  <ol>${frames.map((f) => `<li><b>${escapeHtml(f.headline.replace(/\*/g, ''))}</b> — ${escapeHtml(f.subheading || '')} <span>(${f.file})</span></li>`).join('')}</ol>
+  <ol>${frames.map((f) => `<li><b>${escapeHtml(f.headline.replace(/\*/g, '')).replace(/\n/g, ' / ')}</b> — ${escapeHtml(f.subheading || '')} <span>(${f.file})</span></li>`).join('')}</ol>
 </body></html>`;
 }
 
@@ -249,8 +263,51 @@ async function exportSize(browser, { width, height }) {
   await page.close();
 }
 
+// --------------------------------------------------------------- fit check
+// Lines never auto-wrap, so a caption that's too long would run off the
+// frame instead of reflowing. Measure every headline line, the subheading
+// and the pill in the real renderer, plus the header block's total height
+// (it must stay clear of the phone).
+async function checkFit() {
+  const { webkit } = await import('playwright');
+  const browser = await webkit.launch();
+  const page = await browser.newPage({ viewport: { width: W, height: H } });
+  const problems = [];
+  for (const [i, f] of frames.entries()) {
+    await page.goto(pathToFileURL(join(BUILD, `${frameName(i, f)}.html`)).href);
+    const r = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const header = document.querySelector('.header');
+      const avail = header.clientWidth;
+      const w = (el) => (el ? el.getBoundingClientRect().width : 0);
+      const content = [...header.children].reduce((sum, el) => {
+        const cs = getComputedStyle(el);
+        return sum + el.getBoundingClientRect().height + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
+      }, 0);
+      return {
+        avail, lines: [...document.querySelectorAll('.headline .line')].map(w),
+        sub: w(document.querySelector('.subheading')), pill: w(document.querySelector('.pill')),
+        content, room: header.clientHeight,
+      };
+    });
+    r.lines.forEach((lw, n) => { if (lw > r.avail) problems.push(`frame ${i + 1}: headline line ${n + 1} is ${Math.round(lw)}px wide, only ${r.avail}px fits — shorten it or move the \\n`); });
+    if (r.sub > r.avail) problems.push(`frame ${i + 1}: subheading is ${Math.round(r.sub)}px wide, only ${r.avail}px fits on one line — shorten it`);
+    if (r.pill > r.avail) problems.push(`frame ${i + 1}: pill text is too long`);
+    if (r.content > r.room) problems.push(`frame ${i + 1}: header is ${Math.round(r.content)}px tall but only ${r.room}px fits above the phone`);
+  }
+  await browser.close();
+  return problems;
+}
+
 const command = process.argv[2] || 'preview';
 validate();
 build();
+const fit = await checkFit();
+if (fit.length) {
+  console.error('Captions that don\'t fit:\n' + fit.map((p) => `  ✗ ${p}`).join('\n'));
+  if (command === 'export') process.exit(1); // never export a frame with clipped text
+} else {
+  console.log('✓ all captions fit (≤2 headline lines, one-line subheadings)');
+}
 if (command === 'export') await exportPngs();
 else if (command === 'preview' && !process.argv.includes('--no-open')) execFileSync('open', ['-a', 'Safari', join(ROOT, 'preview.html')]);
