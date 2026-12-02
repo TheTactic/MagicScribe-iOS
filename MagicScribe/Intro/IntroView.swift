@@ -72,7 +72,7 @@ struct IntroCopy: Equatable {
             .flatMap { try? JSONDecoder().decode([String: Entry].self, from: stripAbout($0)) } ?? [:]
         let entry = entries[language] ?? entries["en"] ?? Entry(
             fixed: "Dictate",
-            words: ["novels", "reports", "essays", "scientific journals", "emails", "meeting notes", "letters", "speeches"],
+            words: ["novels", "reports", "essays", "research papers", "emails", "meeting notes", "letters", "speeches"],
             finalTail: "*anything*.", accessibilityHint: "Double-tap to skip.")
         return IntroCopy(
             fixed: entry.fixed,
