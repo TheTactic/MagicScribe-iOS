@@ -2,12 +2,9 @@ import SwiftUI
 
 // MARK: - Tweakables
 
-/// First-launch intro tuning. The words themselves live in Intro.xcstrings
-/// (intro.fixed, intro.word.1…N, intro.final.tail); everything about timing
-/// and sizing is here.
+/// First-launch intro tuning. The words themselves live in Intro/IntroCopy.json
+/// (one entry per language); everything about timing and sizing is here.
 enum IntroConfig {
-    /// Rotating words read from Intro.xcstrings: intro.word.1 … intro.word.<wordCount>.
-    static let wordCount = 8
     /// How long each rotating word stays before the next — eases from a
     /// lingering first word to a quick flick. Extra words reuse the last value.
     static let wordHolds: [Double] = [0.6, 0.42, 0.3, 0.21, 0.15, 0.11, 0.08, 0.07]
@@ -27,7 +24,7 @@ enum IntroConfig {
     /// Design size; scaled down per language only if the longest phrase
     /// wouldn't otherwise fit the screen width.
     static let baseFontSize: CGFloat = 46
-    static let horizontalMargin: CGFloat = 28
+    static let horizontalMargin: CGFloat = 20
     /// Matches the App Store artwork: extra-bold, -0.02em tracking.
     static let fontWeight: Font.Weight = .heavy
     static let tracking: CGFloat = -0.02
@@ -38,7 +35,12 @@ enum IntroConfig {
 
 // MARK: - Copy
 
-/// The intro's words in one language, loaded from Intro.xcstrings.
+/// The intro's words in one language, loaded from Intro/IntroCopy.json.
+///
+/// Deliberately a plain bundled JSON file rather than a String Catalog: any
+/// .lproj in the app makes the App Store list that language as supported,
+/// and only this intro is translated (dictation itself supports en/es/fr,
+/// but the app's UI is English-only).
 struct IntroCopy: Equatable {
     let fixed: String
     let words: [String]
@@ -55,21 +57,37 @@ struct IntroCopy: Equatable {
 
     static func forPreferredLanguage() -> IntroCopy { load(language: preferredLanguage()) }
 
-    /// Reads one language's .lproj directly (rather than letting Bundle pick)
-    /// so the language rule above is exact and previews can force a language.
-    static func load(language: String) -> IntroCopy {
-        let bundle = Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
-        func string(_ key: String) -> String { bundle.localizedString(forKey: key, value: nil, table: "Intro") }
+    private struct Entry: Decodable {
+        let fixed: String
+        let words: [String]
+        let finalTail: String
+        let accessibilityHint: String
+    }
 
-        let words = (1...IntroConfig.wordCount).map { string("intro.word.\($0)") }
-        let tail = string("intro.final.tail")
+    /// One language's entry from IntroCopy.json; falls back to English if the
+    /// language is missing, and to built-in English if the file can't be read.
+    static func load(language: String) -> IntroCopy {
+        let entries = Bundle.main.url(forResource: "IntroCopy", withExtension: "json")
+            .flatMap { try? Data(contentsOf: $0) }
+            .flatMap { try? JSONDecoder().decode([String: Entry].self, from: stripAbout($0)) } ?? [:]
+        let entry = entries[language] ?? entries["en"] ?? Entry(
+            fixed: "Dictate",
+            words: ["novels", "reports", "essays", "scientific journals", "emails", "meeting notes", "letters", "speeches"],
+            finalTail: "*anything*.", accessibilityHint: "Double-tap to skip.")
         return IntroCopy(
-            fixed: string("intro.fixed"),
-            words: words,
-            finalTail: accented(tail),
-            finalTailPlain: tail.replacingOccurrences(of: "*", with: ""),
-            accessibilityHint: string("intro.accessibility.hint")
+            fixed: entry.fixed,
+            words: entry.words,
+            finalTail: accented(entry.finalTail),
+            finalTailPlain: entry.finalTail.replacingOccurrences(of: "*", with: ""),
+            accessibilityHint: entry.accessibilityHint
         )
+    }
+
+    /// The file's top-level "_about" note isn't a language entry.
+    private static func stripAbout(_ data: Data) -> Data {
+        guard var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return data }
+        object.removeValue(forKey: "_about")
+        return (try? JSONSerialization.data(withJSONObject: object)) ?? data
     }
 
     /// "*anything*." → "anything" in gold, "." in the default (white) style.

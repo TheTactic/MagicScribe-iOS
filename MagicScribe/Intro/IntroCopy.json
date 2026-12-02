@@ -1,0 +1,48 @@
+{
+  "_about": "First-launch intro copy (IntroView). Kept out of Apple's localisation system on purpose: the App Store lists every .lproj language as 'supported', and only the intro is translated. 'fixed' is the verb that never moves; 'words' roll after it (any number, French keeps 'des' here); 'finalTail' follows 'fixed' on the last line, *starred* words in gold.",
+  "en": {
+    "fixed": "Dictate",
+    "words": [
+      "novels",
+      "reports",
+      "essays",
+      "scientific journals",
+      "emails",
+      "meeting notes",
+      "letters",
+      "speeches"
+    ],
+    "finalTail": "*anything*.",
+    "accessibilityHint": "Double-tap to skip."
+  },
+  "es": {
+    "fixed": "Dicta",
+    "words": [
+      "novelas",
+      "informes",
+      "ensayos",
+      "artículos científicos",
+      "correos",
+      "actas",
+      "cartas",
+      "discursos"
+    ],
+    "finalTail": "*lo que quieras*.",
+    "accessibilityHint": "Toca dos veces para omitir."
+  },
+  "fr": {
+    "fixed": "Dictez",
+    "words": [
+      "des romans",
+      "des rapports",
+      "des dissertations",
+      "des articles scientifiques",
+      "des e-mails",
+      "des comptes rendus",
+      "des lettres",
+      "des discours"
+    ],
+    "finalTail": "*tout*.",
+    "accessibilityHint": "Touchez deux fois pour passer."
+  }
+}
