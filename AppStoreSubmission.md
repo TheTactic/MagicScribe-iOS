@@ -49,9 +49,10 @@ are indexed automatically, so they aren't repeated here.)
     Tap Voice Edit and speak an instruction in plain language:
     • "Change Tuesday to Thursday."
     • "Bold every mention of the deadline."
+    • "Make the first line the title."
+    • "Turn the last line into a bullet point."
     • "Delete the last sentence."
-    • "Replace 'really good' with 'excellent'."
-    MagicScribe's AI finds the right words anywhere in your document and makes the change — and if you don't like it, just say "undo that."
+    MagicScribe's AI finds the right words — or the right line — anywhere in your document and makes the change. If you don't like it, just say "undo that."
 
     FORMAT WITHOUT TOUCHING THE SCREEN
     Keep talking and drop in "magic" commands as you go:
@@ -110,15 +111,21 @@ otherwise they hit the paywall and can't see the app's core feature.
    appreview@magicscribe.tech, and verify it.
 2. On the production DB, set users.plan = 'voice_pro' for that account.
 3. Create one document titled "Sample document" with a few paragraphs,
-   so Voice Edit has something to work on immediately. It MUST contain the
-   words "Tuesday" and "deadline" — the reviewer notes tell them to say
-   "Change Tuesday to Thursday" and "Bold the word deadline". E.g.:
-   "The project kickoff is on Tuesday. Please review the plan before the
-   deadline. Our team did really good work this quarter."
+   so Voice Edit has something to work on immediately. It MUST start with
+   a short plain first line and contain the words "Tuesday" and "deadline"
+   — the reviewer notes tell them to say "Change Tuesday to Thursday",
+   "Bold the word deadline" and "Make the first line the title". E.g.
+   (each sentence on its own line, all plain text):
+   "Project update
+    The project kickoff is on Tuesday.
+    Please review the plan before the deadline.
+    Our team did really good work this quarter."
 
 Voice Edit supports only: bold/italic/underline exact text, delete text,
-replace text, delete a line, and undo/redo. Don't promise rewrites,
-tone changes, or list conversion anywhere in the listing.
+replace text, delete a line, turn ONE line into a heading (3 levels) /
+bullet item / numbered item / plain paragraph (set_block_role, added
+2026-12-04), and undo/redo. Don't promise rewrites, tone changes, or
+turning several lines into one list in a single instruction.
 
 ### Notes for the reviewer
 
@@ -131,7 +138,7 @@ tone changes, or list conversion anywhere in the listing.
     Suggested 1-minute walkthrough:
     1. Sign in with the demo account and open "Sample document".
     2. Tap Dictate and speak a sentence or two. Try saying "magic new paragraph" or "magic bold on" mid-sentence — these are applied as formatting, not typed as text. Tap Dictate again to stop.
-    3. Tap Voice Edit and say: "Change Tuesday to Thursday." The sample document is edited in place. Then tap Voice Edit again and say "Bold the word deadline." Saying "undo that" (or tapping Undo) reverts an edit.
+    3. Tap Voice Edit and say: "Change Tuesday to Thursday." The sample document is edited in place. Then tap Voice Edit again and say "Bold the word deadline," and once more: "Make the first line the title." Saying "undo that" (or tapping Undo) reverts an edit.
 
     Account deletion: My Docs > "..." (top left) > Delete Account.
     Restore Purchases: My Docs > "..." > Restore Purchases.

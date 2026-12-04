@@ -102,14 +102,16 @@ nonisolated struct EditRequest: Encodable {
 }
 
 /// One operation Claude returned from api/edit.php — `chunk`/`target`/
-/// `replacement`/`format` are each only present for the operation types
-/// that use them (see DocVoiceEditExecutor.apply(_:to:)).
+/// `replacement`/`format`/`role` are each only present for the operation
+/// types that use them (see DocVoiceEditExecutor.apply(_:to:)).
 nonisolated struct EditOperation: Decodable {
     let type: String
     let chunk: Int?
     let target: String?
     let replacement: String?
     let format: String?
+    /// set_block_role only: heading1/heading2/heading3/bullet_item/numbered_item/paragraph.
+    let role: String?
 }
 
 /// api/edit.php's response shape. Its 402 upgrade-required path always
@@ -119,6 +121,11 @@ nonisolated struct EditOperation: Decodable {
 nonisolated struct EditResponse: Decodable {
     let success: Bool
     let operations: [EditOperation]?
+    /// Why a request failed (success == false): "unsupported" (the
+    /// instruction can't be mapped to any operation), "no_instruction",
+    /// "api_error", "parse_error" or "not_configured".
+    let reason: String?
+    /// Older servers sent a free-text error instead of `reason`.
     let error: String?
 }
 

@@ -136,11 +136,56 @@ nonisolated enum DocVoiceEditExecutor {
                 text.replaceSubrange(targetRange, with: AttributedString(op.replacement ?? ""))
                 appliedCount += 1
 
+            case "set_block_role":
+                guard let role = op.role, !chunkRange.isEmpty, applyBlockRole(role, to: chunkRange, in: &text) else { continue }
+                appliedCount += 1
+
             default:
                 continue
             }
         }
 
         return appliedCount
+    }
+
+    /// set_block_role: changes what a whole line *is* — heading1–3, a bullet
+    /// or numbered list item, or a plain paragraph — the native counterpart
+    /// of web's applyBlockRole() in docs.js. One line at a time, never a
+    /// multi-line regroup (out of scope on both platforms).
+    ///
+    /// Heading and list are mutually exclusive, so every role first clears
+    /// the other kind: making a list item a heading drops `listKind` (its
+    /// marker disappears on the next DocListMarkers.sync), and making a
+    /// heading a list item drops `headingLevel`. Inline formatting
+    /// (bold/italic/underline, colour) is never touched, so it survives any
+    /// number of role changes. Returns false for an unknown role.
+    static func applyBlockRole(_ role: String, to range: Range<AttributedString.Index>, in text: inout AttributedString) -> Bool {
+        switch role {
+        case "heading1", "heading2", "heading3":
+            let level = Int(role.suffix(1)) ?? 1
+            text[range].listKind = nil
+            text[range].headingLevel = level
+            text[range].font = DocHTMLBridge.headingFont(for: level)
+        case "bullet_item", "numbered_item":
+            clearHeading(in: range, of: &text)
+            text[range].listKind = role == "bullet_item" ? .bullet : .numbered
+        case "paragraph":
+            clearHeading(in: range, of: &text)
+            text[range].listKind = nil
+        default:
+            return false
+        }
+        return true
+    }
+
+    /// Drops a heading without losing a run's own font family/size: those
+    /// live in their own attributes (see DocsFontFamilyAttribute), so the
+    /// visual font is rebuilt from them rather than simply cleared.
+    private static func clearHeading(in range: Range<AttributedString.Index>, of text: inout AttributedString) {
+        text[range].headingLevel = nil
+        let runs = text[range].runs.map { ($0.range, $0.fontFamily, $0.fontSizePx) }
+        for (runRange, family, size) in runs {
+            text[runRange].font = (family != nil || size != nil) ? .custom(family ?? "Georgia", size: size ?? 14) : nil
+        }
     }
 }

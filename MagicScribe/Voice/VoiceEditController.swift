@@ -96,6 +96,10 @@ final class VoiceEditController {
             return operations.isEmpty ? .noMatch : .applied(operations)
         } catch let DocsServiceError.upgradeRequired(message) {
             return .upgradeRequired(message)
+        } catch let DocsServiceError.voiceEditFailed(message) {
+            // The server answered with a specific reason (e.g. "Voice Edit
+            // can't do that yet") — show it rather than blaming the connection.
+            return .error(message)
         } catch let SpeechServiceError.transcriptionFailed(message) {
             // The server answered (e.g. a rate limit) — show its message
             // rather than blaming the connection.

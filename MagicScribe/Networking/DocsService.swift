@@ -108,6 +108,24 @@ final class DocsService {
         return (savedId, pageId, response.resyncNeeded ?? false)
     }
 
+    /// Same copy as web's editErrorMessage() in docs.js, so a failed Voice
+    /// Edit reads the same on both platforms — "rephrase / not supported
+    /// yet" is distinguishable from "that was on us, retry".
+    static func voiceEditMessage(for reason: String?) -> String {
+        switch reason {
+        case "unsupported":
+            return "Voice Edit can't do that yet — try formatting (bold/italic/underline), deleting or replacing specific words, or turning a line into a heading, bullet, or numbered item."
+        case "no_instruction":
+            return "Didn't catch an instruction — try recording again."
+        case "api_error", "parse_error":
+            return "Something went wrong on our end — please try again."
+        case "not_configured":
+            return "Voice editing is unavailable right now — please try again later."
+        default:
+            return "Couldn't make that change — please try again."
+        }
+    }
+
     func delete(docId: Int) async throws {
         let request = DocsDeleteRequest(action: "delete", docId: docId)
         let response: SimpleSuccessResponse = try await client.post(.docs, body: request, authenticated: true)
@@ -128,7 +146,7 @@ final class DocsService {
         do {
             let response: EditResponse = try await client.post(.editDoc, body: request, authenticated: true)
             guard response.success, let operations = response.operations else {
-                throw DocsServiceError.voiceEditFailed(response.error ?? "Couldn't understand that edit.")
+                throw DocsServiceError.voiceEditFailed(Self.voiceEditMessage(for: response.reason))
             }
             return operations
         } catch let APIError.server(status, message) where status == 402 {
