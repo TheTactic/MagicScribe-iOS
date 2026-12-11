@@ -135,6 +135,12 @@ struct DemoFormFillView: View {
             stage = .idle
             return
         }
+        if audioRecorder.heardNothing {
+            audioRecorder.discardRecording()
+            errorMessage = AudioRecorder.noAudioMessage
+            stage = .idle
+            return
+        }
         stage = .processing
         defer { audioRecorder.discardRecording() }
         do {

@@ -16,6 +16,28 @@ final class AudioRecorder: NSObject, AVAudioRecorderDelegate {
     private var recorder: AVAudioRecorder?
     private var recordingURL: URL?
     private var autoStopTask: Task<Void, Never>?
+    private var meterTask: Task<Void, Never>?
+
+    /// Peak level (dBFS) at or below which the mic is treated as delivering
+    /// effectively nothing — a dead/blocked input, or another app (a call
+    /// or meeting app) holding the mic, which hands us digital silence.
+    /// Normal room tone sits above this, so a quiet-but-working mic in a
+    /// pause doesn't trip it.
+    static let silenceThreshold: Float = -50
+
+    /// Loudest peak (dBFS) seen so far in this recording. -160 = nothing.
+    private(set) var loudestPeak: Float = -160
+    /// Seconds since the input last rose above `silenceThreshold` (or since
+    /// recording started, if it never has).
+    private(set) var secondsSinceSound: TimeInterval = 0
+
+    /// True when nothing in this whole recording was loud enough to be
+    /// speech — uploading it would only get a Whisper hallucination back
+    /// ("Thank you.", "Bye.", etc.).
+    var heardNothing: Bool { loudestPeak <= Self.silenceThreshold }
+
+    /// Shared nudge copy for when the mic isn't delivering audio.
+    static let noAudioMessage = "MagicScribe isn't hearing any audio. Check that your mic isn't covered and that another app (like a call or meeting app) isn't using it."
 
     /// Safety cap. Defaults to 15s (the one-utterance demo/form-field case);
     /// real continuous dictation (ContinuousDictationController) passes a
@@ -61,6 +83,7 @@ final class AudioRecorder: NSObject, AVAudioRecorderDelegate {
 
         let newRecorder = try AVAudioRecorder(url: url, settings: settings)
         newRecorder.delegate = self
+        newRecorder.isMeteringEnabled = true
         guard newRecorder.record() else {
             throw AudioRecorderError.recordingFailed
         }
@@ -68,17 +91,37 @@ final class AudioRecorder: NSObject, AVAudioRecorderDelegate {
         recorder = newRecorder
         recordingURL = url
         isRecording = true
+        loudestPeak = -160
+        secondsSinceSound = 0
 
         autoStopTask = Task { @MainActor [weak self, maxDuration] in
             try? await Task.sleep(for: .seconds(maxDuration))
             self?.stop()
         }
+        meterTask = Task { @MainActor [weak self] in
+            let interval: TimeInterval = 0.1
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(interval))
+                self?.sampleMeter(interval: interval)
+            }
+        }
+    }
+
+    private func sampleMeter(interval: TimeInterval) {
+        guard isRecording, let recorder else { return }
+        recorder.updateMeters()
+        let peak = recorder.peakPower(forChannel: 0)
+        loudestPeak = max(loudestPeak, peak)
+        secondsSinceSound = peak > Self.silenceThreshold ? 0 : secondsSinceSound + interval
     }
 
     @discardableResult
     func stop() -> URL? {
         guard isRecording else { return recordingURL }
         autoStopTask?.cancel()
+        meterTask?.cancel()
+        // One last sample so a very short recording still has a reading.
+        sampleMeter(interval: 0)
         recorder?.stop()
         isRecording = false
         #if os(iOS)

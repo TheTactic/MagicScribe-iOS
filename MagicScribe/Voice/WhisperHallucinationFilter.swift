@@ -9,9 +9,12 @@ import Foundation
 nonisolated enum WhisperHallucinationFilter {
     private static let denyPatterns: [NSRegularExpression] = [
         #"^\.?\s*$"#,
-        #"^(thank you|thanks|bye|goodbye|you|okay|ok|um+|uh+|hmm+)\.?$"#,
-        #"^thank you (so much|very much|for watching|for listening)\.?$"#,
-        #"^(please )?(like and subscribe|subscribe)\.?$"#,
+        // Trailing punctuation is `[.!]*`, not just `\.?` — Whisper also
+        // returns "Thank you!" / "Thanks for watching!" on silence, which
+        // slipped through web's stricter pattern.
+        #"^(thank you|thanks|bye|goodbye|you|okay|ok|um+|uh+|hmm+|gracias|adiós)[.!]*$"#,
+        #"^(thank you|thanks) (so much|very much|for watching|for listening)[.!]*$"#,
+        #"^(please )?(like and subscribe|subscribe)[.!]*$"#,
         #"^\.\s*(thank you|thanks|bye).*$"#,
     ].map { try! NSRegularExpression(pattern: $0, options: [.caseInsensitive]) }
 

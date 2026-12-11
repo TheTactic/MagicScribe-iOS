@@ -15,6 +15,8 @@ final class VoiceEditController {
         case redo
         case applied([EditOperation])
         case noMatch
+        /// The mic delivered no real audio — nothing was sent to the server.
+        case noAudio
         case upgradeRequired(String)
         case error(String)
     }
@@ -73,6 +75,11 @@ final class VoiceEditController {
 
         guard let fileURL = activeRecorder.stop() else {
             return .noMatch
+        }
+        // Skip the upload entirely on a dead mic — Whisper would only
+        // hallucinate filler from the silence.
+        if activeRecorder.heardNothing {
+            return .noAudio
         }
 
         do {

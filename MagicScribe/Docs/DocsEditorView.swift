@@ -617,12 +617,20 @@ struct DocsEditorView: View {
             }
             controller.onUndoRequested = { performUndo() }
             controller.onRedoRequested = { performRedo() }
+            controller.onInputSilenceChanged = { isSilent in
+                guard isDictating else { return }
+                dictationStatus = isSilent
+                    ? "Not hearing anything — check that your mic isn't covered or in use by another app."
+                    : "Listening — tap the mic again to stop."
+            }
             controller.onHalted = { reason in
                 isDictating = false
                 dictationStatus = nil
                 switch reason {
                 case .userStopped:
                     break
+                case .noAudio:
+                    errorMessage = AudioRecorder.noAudioMessage
                 case .planLimitReached(let message):
                     errorMessage = message
                 case .error(let message):
@@ -666,6 +674,8 @@ struct DocsEditorView: View {
                 }
             case .noMatch:
                 errorMessage = "Didn't catch that — try again."
+            case .noAudio:
+                errorMessage = AudioRecorder.noAudioMessage
             case .upgradeRequired(let message):
                 errorMessage = message
             case .error(let message):

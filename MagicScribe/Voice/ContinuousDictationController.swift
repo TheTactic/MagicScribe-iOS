@@ -18,6 +18,10 @@ import Foundation
 final class ContinuousDictationController {
     enum HaltReason {
         case userStopped
+        /// The session ended without the mic ever delivering real audio —
+        /// shown instead of silently doing nothing (or worse, inserting a
+        /// Whisper hallucination like "Thank you.").
+        case noAudio
         case planLimitReached(String)
         case error(String)
     }
@@ -52,6 +56,13 @@ final class ContinuousDictationController {
     private var lastChunkInserted = ""
     private var lastChunkEndedWithStop = false
 
+    /// How long the mic must stay effectively silent mid-session before
+    /// the caller is nudged to check it. Long enough to ride out natural
+    /// pauses in a meeting or between thoughts.
+    private let silenceNudgeDelay: TimeInterval = 8
+    private var isInputSilent = false
+    private var sessionHeardSound = false
+
     var onChunkApplied: ((AttributedString) -> Void)?
     /// Fired when Claude's refine pass finds a word split across a chunk
     /// boundary and corrects the *previous* chunk retroactively — the
@@ -59,6 +70,10 @@ final class ContinuousDictationController {
     /// text and replaces it with the second.
     var onPreviousChunkCorrected: ((String, String) -> Void)?
     var onHalted: ((HaltReason) -> Void)?
+    /// Fired when the mic goes quiet for `silenceNudgeDelay` (true) and
+    /// again once real audio returns (false), so the caller can show a
+    /// gentle "check your mic" hint without stopping the session.
+    var onInputSilenceChanged: ((Bool) -> Void)?
     var onUndoRequested: (() -> Void)?
     var onRedoRequested: (() -> Void)?
 
@@ -89,6 +104,8 @@ final class ContinuousDictationController {
         runningContext = ""
         lastChunkInserted = ""
         lastChunkEndedWithStop = false
+        isInputSilent = false
+        sessionHeardSound = false
         let myGeneration = generation
         loopTask = Task { [weak self] in
             await self?.recordLoop(generation: myGeneration)
@@ -135,6 +152,7 @@ final class ContinuousDictationController {
             while waited < chunkDuration && recorder.isRecording {
                 try? await Task.sleep(for: .seconds(pollInterval))
                 waited += pollInterval
+                updateSilenceState(recorder)
             }
             guard generation == myGeneration else { return }
 
@@ -142,6 +160,19 @@ final class ContinuousDictationController {
                 recorder.discardRecording()
                 if !isActive { onHalted?(.userStopped) }
                 return
+            }
+            updateSilenceState(recorder)
+
+            // The mic delivered nothing usable this chunk — don't upload
+            // it. Whisper reliably answers pure silence with a made-up
+            // "Thank you." or similar, and it costs a transcription call.
+            if recorder.heardNothing {
+                recorder.discardRecording()
+                if !isActive {
+                    onHalted?(sessionHeardSound ? .userStopped : .noAudio)
+                    return
+                }
+                continue
             }
 
             do {
@@ -236,6 +267,27 @@ final class ContinuousDictationController {
                 onHalted?(.error("Couldn't reach the server — check your connection and try again."))
                 return
             }
+        }
+    }
+
+    /// Flags silence once the input has been dead for `silenceNudgeDelay`,
+    /// and clears it only when real audio is actually heard — not merely
+    /// because a fresh chunk's recorder reset its counter.
+    private func updateSilenceState(_ recorder: AudioRecorder) {
+        if !recorder.heardNothing {
+            sessionHeardSound = true
+        }
+        let silent: Bool
+        if recorder.secondsSinceSound >= silenceNudgeDelay {
+            silent = true
+        } else if recorder.secondsSinceSound == 0 && !recorder.heardNothing {
+            silent = false
+        } else {
+            silent = isInputSilent
+        }
+        if silent != isInputSilent {
+            isInputSilent = silent
+            onInputSilenceChanged?(silent)
         }
     }
 
