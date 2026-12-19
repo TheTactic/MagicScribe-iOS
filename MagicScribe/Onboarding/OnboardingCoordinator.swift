@@ -22,6 +22,9 @@ final class OnboardingCoordinator {
 
     /// Captured at signup, used to personalize the Form-Fill demo for free.
     var signupFullName: String = ""
+    /// What's typed in the Email field, shared by SignupView and LoginView
+    /// so switching between them doesn't make the user type it again.
+    var draftEmail: String = ""
     /// Captured at signup, shown on the verify-email screen ("we sent a code to ___").
     private(set) var signupEmail: String = ""
     private(set) var emailVerified: Bool

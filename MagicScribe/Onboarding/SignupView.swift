@@ -1,14 +1,13 @@
 import SwiftUI
 
 struct SignupView: View {
-    let coordinator: OnboardingCoordinator
+    @Bindable var coordinator: OnboardingCoordinator
 
     private enum Field {
         case fullName, email, password
     }
 
     @State private var fullName = ""
-    @State private var email = ""
     @State private var password = ""
     @State private var isSubmitting = false
     @State private var errorMessage: String?
@@ -35,18 +34,18 @@ struct SignupView: View {
                 VStack(spacing: 14) {
                     TextField("Full name", text: $fullName)
                         .textContentType(.name)
-                        .textFieldStyle(.roundedBorder)
+                        .inputFieldChrome()
                         .focused($focusedField, equals: .fullName)
                         .submitLabel(.next)
 
-                    TextField("Email", text: $email)
+                    TextField("Email", text: $coordinator.draftEmail)
                         .textContentType(.emailAddress)
                         #if os(iOS)
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
                         #endif
                         .autocorrectionDisabled()
-                        .textFieldStyle(.roundedBorder)
+                        .inputFieldChrome()
                         .focused($focusedField, equals: .email)
                         .submitLabel(.next)
 
@@ -54,9 +53,11 @@ struct SignupView: View {
                         .focused($focusedField, equals: .password)
                         .submitLabel(.go)
 
+                    // Footnote + primary at 75% rather than caption + secondary:
+                    // the grey caption was hard to read on the material card.
                     Text("At least 8 characters")
-                        .font(.caption)
-                        .foregroundStyle(password.isEmpty || password.count >= 8 ? Color.secondary : Color.red)
+                        .font(.footnote)
+                        .foregroundStyle(password.isEmpty || password.count >= 8 ? Color.primary.opacity(0.75) : Color.red)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding()
@@ -91,8 +92,7 @@ struct SignupView: View {
                                 .frame(maxWidth: .infinity)
                         }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Color.magicBlueButton)
+                    .buttonStyle(MagicPrimaryButtonStyle())
                     .disabled(!canSubmit || isSubmitting)
 
                     Button("Already have an account? Log In") {
@@ -109,8 +109,13 @@ struct SignupView: View {
             .padding()
         }
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .top, alignment: .leading) {
+            OnboardingBackButton { coordinator.advance(to: .welcome) }
+        }
         .onAppear { focusedField = .fullName }
     }
+
+    private var email: String { coordinator.draftEmail }
 
     private var canSubmit: Bool {
         !fullName.trimmingCharacters(in: .whitespaces).isEmpty

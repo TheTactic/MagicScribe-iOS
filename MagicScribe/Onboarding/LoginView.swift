@@ -1,13 +1,12 @@
 import SwiftUI
 
 struct LoginView: View {
-    let coordinator: OnboardingCoordinator
+    @Bindable var coordinator: OnboardingCoordinator
 
     private enum Field {
         case email, password
     }
 
-    @State private var email = ""
     @State private var password = ""
     @State private var isSubmitting = false
     @State private var errorMessage: String?
@@ -34,14 +33,14 @@ struct LoginView: View {
                 .frame(maxWidth: .infinity)
 
                 VStack(spacing: 14) {
-                    TextField("Email", text: $email)
+                    TextField("Email", text: $coordinator.draftEmail)
                         .textContentType(.emailAddress)
                         #if os(iOS)
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
                         #endif
                         .autocorrectionDisabled()
-                        .textFieldStyle(.roundedBorder)
+                        .inputFieldChrome()
                         .focused($focusedField, equals: .email)
                         .submitLabel(.next)
 
@@ -97,8 +96,7 @@ struct LoginView: View {
                                 .frame(maxWidth: .infinity)
                         }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Color.magicBlueButton)
+                    .buttonStyle(MagicPrimaryButtonStyle())
                     .disabled(!canSubmit || isSubmitting)
 
                     Button("Don't have an account? Sign Up") {
@@ -110,8 +108,13 @@ struct LoginView: View {
             .padding()
         }
         .scrollDismissesKeyboard(.interactively)
-        .onAppear { focusedField = .email }
+        .safeAreaInset(edge: .top, alignment: .leading) {
+            OnboardingBackButton { coordinator.advance(to: .welcome) }
+        }
+        .onAppear { focusedField = email.isEmpty ? .email : .password }
     }
+
+    private var email: String { coordinator.draftEmail }
 
     private var canSubmit: Bool {
         email.contains("@") && !password.isEmpty
