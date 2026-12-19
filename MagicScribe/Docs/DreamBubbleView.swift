@@ -17,9 +17,10 @@ struct DreamBubbleView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Two lines of callout is about this many characters on a phone —
-    /// longer speech shows its newest words, not its first ones.
-    private static let maxVisibleCharacters = 90
+    /// Three lines of callout, scaled with Dynamic Type. Longer speech
+    /// keeps its newest lines in view, teleprompter-style — earlier lines
+    /// slide up and out the top of the cloud as the words keep coming.
+    @ScaledMetric(relativeTo: .callout) private var visibleTextHeight: CGFloat = 64
 
     var body: some View {
         HStack(alignment: .top, spacing: 3) {
@@ -35,14 +36,15 @@ struct DreamBubbleView: View {
     }
 
     private var cloud: some View {
-        HuggingWidthLayout(maxWidth: 222) {
+        NewestLinesLayout(maxWidth: 250, maxHeight: visibleTextHeight) {
             bubbleText
                 .font(.callout.italic())
-                .lineLimit(2)
                 .multilineTextAlignment(.leading)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .clipped()
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: text)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
         .background { CloudShape().fill(Self.cloudFill) }
             .overlay { if phase == .deciphering { twinklingSparkles } }
             .overlay { burstSparkles }
@@ -74,11 +76,7 @@ struct DreamBubbleView: View {
         guard !trimmed.isEmpty else {
             return phase == .deciphering ? "Deciphering…" : "Listening…"
         }
-        guard trimmed.count > Self.maxVisibleCharacters else { return trimmed }
-        let tail = trimmed.suffix(Self.maxVisibleCharacters)
-        // Start on a whole word rather than mid-word.
-        let wordStart = tail.firstIndex(of: " ").map { tail.index(after: $0) } ?? tail.startIndex
-        return "…" + tail[wordStart...]
+        return trimmed
     }
 
     private var accessibilityText: String {
@@ -162,20 +160,29 @@ struct DreamBubbleView: View {
     private static let trailFill = Color(red: 0.84, green: 0.90, blue: 1.0)
 }
 
-/// Wraps its content at `maxWidth` but, unlike `.frame(maxWidth:)`, never
-/// stretches it — so "Listening…" gets a small cloud that grows as the
-/// words come in.
-private struct HuggingWidthLayout: Layout {
+/// Sizes the bubble text like a growing thought: hugs short text (so
+/// "Listening…" gets a small cloud), wraps at `maxWidth`, and grows in
+/// height up to `maxHeight`. Past that it stays put and pins the text's
+/// *bottom* edge, so the newest line is always the one in view and older
+/// lines move up out of the top (the caller clips).
+private struct NewestLinesLayout: Layout {
     let maxWidth: CGFloat
+    let maxHeight: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let subview = subviews.first else { return .zero }
         let width = min(proposal.width ?? maxWidth, maxWidth)
-        return subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+        let full = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+        return CGSize(width: full.width, height: min(full.height, maxHeight))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+        guard let subview = subviews.first else { return }
+        let full = subview.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+        subview.place(
+            at: CGPoint(x: bounds.minX, y: bounds.maxY - full.height),
+            proposal: ProposedViewSize(width: bounds.width, height: full.height)
+        )
     }
 }
 
@@ -203,7 +210,7 @@ private struct CloudShape: Shape {
 #Preview {
     VStack(alignment: .leading, spacing: 60) {
         DreamBubbleView(text: "", phase: .listening, burstTrigger: 0)
-        DreamBubbleView(text: "Team, quick update on the product launch. We finished testing on Friday and everything passed.", phase: .listening, burstTrigger: 0)
+        DreamBubbleView(text: "Team, quick update on the product launch. We finished testing on Friday and everything passed. The app goes live next Tuesday, and marketing is ready.", phase: .listening, burstTrigger: 0)
         DreamBubbleView(text: "The app goes live next Tuesday.", phase: .deciphering, burstTrigger: 0)
     }
     .padding()

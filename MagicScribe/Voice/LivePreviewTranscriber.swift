@@ -1,4 +1,5 @@
 import AVFoundation
+import OSLog
 import Speech
 
 /// On-device, best-effort live preview of what's being said *right now* —
@@ -36,16 +37,16 @@ final class LivePreviewTranscriber {
         let myGeneration = generation
         text = ""
 
-        guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: Locale(identifier: language)) else { return }
-        let transcriber = DictationTranscriber(locale: locale, preset: .progressiveLongDictation)
+        guard let transcriber = await Self.makeTranscriber(language: language) else { return }
         do {
-            if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
-                // First use of this language on this device: fetch the
-                // model in the background rather than holding up dictation.
-                // The preview kicks in from a later chunk once it's ready.
-                Task { try? await request.downloadAndInstall() }
-                return
-            }
+            // Normally already done by prepareModel() when the editor
+            // opened; if not (first use of this language), wait for the
+            // download and start this same chunk's preview once it lands —
+            // returning early here meant a short first dictation never
+            // showed any words at all. Dictation itself isn't held up:
+            // this runs in its own task alongside the recorder.
+            try await Self.installModelIfNeeded(for: transcriber)
+            guard generation == myGeneration else { return }
             // bestAvailableAudioFormat can come back nil even with the
             // locale installed (seen in the Simulator) — fall back rather
             // than give up before the analyzer has had a chance to run.
@@ -90,9 +91,11 @@ final class LivePreviewTranscriber {
                 } catch {
                     // Preview only — a failed result stream just freezes
                     // the bubble at whatever it last showed.
+                    Self.logger.error("Live preview results failed: \(error.localizedDescription, privacy: .public)")
                 }
             }
         } catch {
+            Self.logger.error("Live preview couldn't start: \(error.localizedDescription, privacy: .public)")
             stop()
         }
     }
@@ -119,6 +122,36 @@ final class LivePreviewTranscriber {
     func clear() {
         text = ""
     }
+
+    /// Fetches the on-device speech model for `language` ahead of time
+    /// (call when the editor opens), so the very first dictation already
+    /// shows live words. Best-effort and silent; the system manages the
+    /// download and storage.
+    static func prepareModel(language: String) async {
+        guard let transcriber = await makeTranscriber(language: language) else { return }
+        do {
+            try await installModelIfNeeded(for: transcriber)
+        } catch {
+            logger.error("Live preview model unavailable for \(language, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private static func makeTranscriber(language: String) async -> DictationTranscriber? {
+        guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: Locale(identifier: language)) else {
+            logger.error("No on-device dictation locale for \(language, privacy: .public)")
+            return nil
+        }
+        return DictationTranscriber(locale: locale, preset: .progressiveLongDictation)
+    }
+
+    /// No-op when already installed. Also reserves the locale for the app.
+    private static func installModelIfNeeded(for transcriber: DictationTranscriber) async throws {
+        if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+            try await request.downloadAndInstall()
+        }
+    }
+
+    private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "MagicScribe", category: "LivePreview")
 
     /// 16 kHz mono 16-bit — the standard speech-model input, used when the
     /// analyzer won't name a format of its own.

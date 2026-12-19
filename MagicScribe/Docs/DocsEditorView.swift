@@ -56,6 +56,7 @@ struct DocsEditorView: View {
     @State private var dreamPhase: DreamBubbleView.Phase = .listening
     @State private var dreamBurst = 0
     @State private var isShowingFormatSheet = false
+    @State private var isShowingMagicCommands = false
     @State private var showSaveConfetti = false
 
     // MARK: Autosave — debounce 1.2s after the last edit, matching web's
@@ -116,6 +117,11 @@ struct DocsEditorView: View {
             } message: {
                 Text(resyncMessage ?? "A newer version of this document exists — reload to see it, or keep editing your current version.")
             }
+            // Fetch the on-device model behind the dream bubble's live
+            // words now, so the first dictation doesn't wait on a download.
+            .task(id: dictationLanguage) {
+                await LivePreviewTranscriber.prepareModel(language: dictationLanguage.rawValue)
+            }
     }
 
     private var editorBody: some View {
@@ -151,6 +157,7 @@ struct DocsEditorView: View {
                             // 60pt "+" tile below, so the cloud never
                             // sits on top of a button.
                             .padding(.leading, 68)
+                            .padding(.top, 6) // keeps the top puffs off the title field
                             .frame(height: 0, alignment: .top)
                             .allowsHitTesting(false)
                             .transition(.scale(scale: 0.6, anchor: .topLeading).combined(with: .opacity))
@@ -501,6 +508,30 @@ struct DocsEditorView: View {
                 disabled: isDictating
             ) {
                 Task { await toggleVoiceEdit() }
+            }
+
+            // Dropdown cheat sheet of the spoken commands — usable mid-
+            // dictation, which is exactly when people forget them.
+            Button {
+                isShowingMagicCommands.toggle()
+            } label: {
+                HStack(spacing: 2) {
+                    Image(systemName: "sparkles")
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.bold))
+                }
+                .frame(width: 56, height: 44)
+                .foregroundStyle(Color.magicNavy)
+                .background(Color.magicBlue.opacity(0.12), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Magic commands")
+            .accessibilityHint("Shows the spoken commands for formatting while you dictate.")
+            // Drops *down* over the editor: above the button there's only
+            // a cramped strip, and it would cover the dream bubble.
+            .popover(isPresented: $isShowingMagicCommands, arrowEdge: .top) {
+                MagicCommandsHelpView()
+                    .presentationCompactAdaptation(.popover)
             }
         }
     }
