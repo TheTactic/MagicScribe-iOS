@@ -63,6 +63,15 @@ final class ContinuousDictationController {
     private var isInputSilent = false
     private var sessionHeardSound = false
 
+    /// What's being said in the chunk recording right now (on-device,
+    /// display-only) — drives the editor's dream bubble.
+    let livePreview = LivePreviewTranscriber()
+
+    /// A new chunk started recording — the bubble goes back to listening.
+    var onChunkRecordingStarted: (() -> Void)?
+    /// The chunk stopped recording and is off to the server — the bubble
+    /// shows its "deciphering" magic until onChunkApplied lands.
+    var onChunkDeciphering: (() -> Void)?
     var onChunkApplied: ((AttributedString) -> Void)?
     /// Fired when Claude's refine pass finds a word split across a chunk
     /// boundary and corrects the *previous* chunk retroactively — the
@@ -119,6 +128,8 @@ final class ContinuousDictationController {
     func stop() {
         guard isActive else { return }
         isActive = false
+        // Engine first — the recorder's stop deactivates the audio session.
+        livePreview.stop()
         currentRecorder?.stop()
     }
 
@@ -126,6 +137,8 @@ final class ContinuousDictationController {
     func cancel() {
         isActive = false
         generation += 1
+        livePreview.stop()
+        livePreview.clear()
         currentRecorder?.discardRecording()
         currentRecorder = nil
         loopTask?.cancel()
@@ -134,7 +147,10 @@ final class ContinuousDictationController {
 
     private func recordLoop(generation myGeneration: Int) async {
         while generation == myGeneration {
-            let recorder = AudioRecorder(maxDuration: chunkDuration)
+            // Safety cap a beat past chunkDuration so this loop is always
+            // the one that ends a chunk — the recorder's own auto-stop
+            // would deactivate the audio session under the live preview.
+            let recorder = AudioRecorder(maxDuration: chunkDuration + 2)
             currentRecorder = recorder
             do {
                 try recorder.start()
@@ -143,6 +159,9 @@ final class ContinuousDictationController {
                 onHalted?(.error("Couldn't start recording — try again."))
                 return
             }
+            onChunkRecordingStarted?()
+            let previewLanguage = languageProvider()
+            Task { [livePreview] in await livePreview.start(language: previewLanguage) }
 
             // Poll in short intervals rather than one long sleep, so an
             // external stop() (which calls recorder.stop() directly) is
@@ -156,6 +175,7 @@ final class ContinuousDictationController {
             }
             guard generation == myGeneration else { return }
 
+            livePreview.stop()
             guard let fileURL = recorder.stop() else {
                 recorder.discardRecording()
                 if !isActive { onHalted?(.userStopped) }
@@ -175,6 +195,7 @@ final class ContinuousDictationController {
                 continue
             }
 
+            onChunkDeciphering?()
             do {
                 let transcript = try await speechService.transcribe(
                     fileURL: fileURL, language: languageProvider(), context: demoContext ?? "docs"

@@ -52,6 +52,9 @@ struct DocsEditorView: View {
     @State private var voiceEditController: VoiceEditController?
     @State private var isVoiceEditing = false
     @State private var dictationStatus: String?
+    @State private var isShowingDreamBubble = false
+    @State private var dreamPhase: DreamBubbleView.Phase = .listening
+    @State private var dreamBurst = 0
     @State private var isShowingFormatSheet = false
     @State private var showSaveConfetti = false
 
@@ -127,13 +130,37 @@ struct DocsEditorView: View {
 
                     // Always laid out (just hidden while idle) so the first
                     // autosave doesn't shove the toolbar down mid-tap.
-                    Text(saveStatusCaption ?? " ")
-                        .font(.caption)
-                        .foregroundStyle(saveStatus == .failed ? .red : .secondary)
-                        .opacity(saveStatusCaption == nil ? 0 : 1)
-                        .accessibilityHidden(saveStatusCaption == nil)
-                        .padding(.horizontal)
-                        .padding(.bottom, 8)
+                    // The dream bubble rides in this row but is allowed to
+                    // overflow downward (over the photo strip) rather than
+                    // grow the row — same "don't shove the toolbar" rule.
+                    ZStack(alignment: .topLeading) {
+                        Text(saveStatusCaption ?? " ")
+                            .font(.caption)
+                            .foregroundStyle(saveStatus == .failed ? .red : .secondary)
+                            .opacity(saveStatusCaption == nil ? 0 : 1)
+                            .accessibilityHidden(saveStatusCaption == nil)
+
+                        if isShowingDreamBubble {
+                            DreamBubbleView(
+                                text: dictationController?.livePreview.text ?? "",
+                                phase: dreamPhase,
+                                burstTrigger: dreamBurst
+                            )
+                            .fixedSize(horizontal: false, vertical: true)
+                            // Clears the caption and the photo strip's
+                            // 60pt "+" tile below, so the cloud never
+                            // sits on top of a button.
+                            .padding(.leading, 68)
+                            .frame(height: 0, alignment: .top)
+                            .allowsHitTesting(false)
+                            .transition(.scale(scale: 0.6, anchor: .topLeading).combined(with: .opacity))
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal)
+                    .padding(.bottom, 8)
+                    .zIndex(1)
+                    .animation(.spring(duration: 0.4), value: isShowingDreamBubble)
 
                     imageGalleryStrip
 
@@ -603,8 +630,11 @@ struct DocsEditorView: View {
                 demoContext: isOnboardingDemo ? "ios_onboarding_demo_docs" : nil,
                 language: { dictationLanguage.rawValue }
             )
+            controller.onChunkRecordingStarted = { dreamPhase = .listening }
+            controller.onChunkDeciphering = { dreamPhase = .deciphering }
             controller.onChunkApplied = { chunk in
                 text += chunk
+                dreamBurst += 1
             }
             controller.onPreviousChunkCorrected = { old, new in
                 // Last occurrence, not first — matches web's lastIndexOf,
@@ -626,6 +656,12 @@ struct DocsEditorView: View {
             controller.onHalted = { reason in
                 isDictating = false
                 dictationStatus = nil
+                // Let the last chunk's sparkle burst play out before the
+                // bubble drifts away.
+                Task {
+                    try? await Task.sleep(for: .seconds(0.7))
+                    if !isDictating { isShowingDreamBubble = false }
+                }
                 switch reason {
                 case .userStopped:
                     break
@@ -642,6 +678,8 @@ struct DocsEditorView: View {
             let started = await controller.start()
             if started {
                 isDictating = true
+                dreamPhase = .listening
+                isShowingDreamBubble = true
                 dictationStatus = "Listening — tap the mic again to stop."
             } else {
                 errorMessage = "Microphone access is off — enable it in Settings to dictate."
