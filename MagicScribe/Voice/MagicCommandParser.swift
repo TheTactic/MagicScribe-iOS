@@ -119,6 +119,71 @@ nonisolated enum MagicCommandParser {
             }
         }
 
-        return tokens
+        return stripCommandPunctuation(tokens)
+    }
+
+    /// Whisper punctuates a spoken command like any other phrase ("…launch.
+    /// Magic heading two, next steps, magic heading off, …"), so removing
+    /// the command alone leaves its commas behind as stray ", ," in the
+    /// document. Drop the punctuation that belonged to the command: any
+    /// right after it, and commas/semicolons/colons right before it. A
+    /// sentence-ending period or question mark before a command is the
+    /// speaker's own, so it stays.
+    private static func stripCommandPunctuation(_ rawTokens: [MagicToken]) -> [MagicToken] {
+        // First drop the ", " / ". " leftovers *between* back-to-back
+        // commands ("…heading off, magic new paragraph, …") — they carry
+        // no words, and left in they'd hide one command from the next.
+        let tokens = rawTokens.filter { token in
+            guard case .text(let text) = token else { return true }
+            return text.contains { !$0.isWhitespace && !",;:.!?".contains($0) }
+        }
+        var result: [MagicToken] = []
+        for (index, token) in tokens.enumerated() {
+            guard case .text(var text) = token else {
+                result.append(token)
+                continue
+            }
+            let followsCommand = index > 0 && tokens[index - 1].isCommand
+            let precedesCommand = index + 1 < tokens.count && tokens[index + 1].isCommand
+            if followsCommand {
+                let leadingJunk = text.prefix { $0.isWhitespace || ",;:.!".contains($0) }
+                // Keep one separating space so "…Monday. Magic bold off.
+                // Support…" doesn't glue words together — except at the
+                // start of a fresh line/paragraph/heading, where it would
+                // show up as an indent.
+                // Look back across the whole run of commands ("new
+                // paragraph, bold on, …") — any line break in it counts.
+                let startsLine = tokens[..<index].reversed()
+                    .prefix { $0.isCommand }
+                    .contains { $0.startsNewLine }
+                let keepSpace = !startsLine && leadingJunk.contains(where: \.isWhitespace)
+                text = (keepSpace ? " " : "") + text.dropFirst(leadingJunk.count)
+            }
+            if precedesCommand {
+                while let last = text.last, last.isWhitespace || ",;:".contains(last) {
+                    text.removeLast()
+                }
+            }
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                result.append(.text(text))
+            }
+        }
+        return result
+    }
+}
+
+private extension MagicToken {
+    var isCommand: Bool {
+        if case .command = self { return true }
+        return false
+    }
+
+    var startsNewLine: Bool {
+        switch self {
+        case .command(.newParagraph), .command(.newLine), .command(.h1), .command(.h2), .command(.h3):
+            return true
+        default:
+            return false
+        }
     }
 }
