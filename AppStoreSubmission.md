@@ -145,6 +145,8 @@ turning several lines into one list in a single instruction.
 
     Audio is sent to our server for transcription; text is processed by AI only to transcribe, refine, and apply edits the user requests. Nothing is shared for advertising or tracking.
 
+    Third-party AI disclosure (Guideline 5.1.2(i)): the first time Dictate or Voice Edit is tapped, the app explains that audio is sent to OpenAI for transcription and text to Anthropic for refinement/Voice Edit, and asks for permission (Allow / Not Now). Nothing is sent until the user taps Allow. The choice can be reviewed or withdrawn any time at My Docs > "..." > AI Data Sharing. Please tap Allow to try the features.
+
     Demo account:
     Email: [fill in]
     Password: [fill in]
