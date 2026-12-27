@@ -16,6 +16,8 @@ struct DocsListView: View {
     @State private var isRestoringPurchases = false
     @State private var restoreMessage: String?
     @State private var isShowingDeleteAccount = false
+    @State private var isShowingAIConsent = false
+    @AppStorage(AIDataConsent.storageKey) private var hasAIConsent = false
 
     private let docsService = DocsService()
 
@@ -62,6 +64,7 @@ struct DocsListView: View {
                     Menu {
                         Button("Restore Purchases") { Task { await restorePurchases() } }
                             .disabled(isRestoringPurchases)
+                        Button("AI Data Sharing") { isShowingAIConsent = true }
                         Button("Sign Out", role: .destructive, action: onSignOut)
                         Button("Delete Account", role: .destructive) {
                             isShowingDeleteAccount = true
@@ -97,6 +100,19 @@ struct DocsListView: View {
             }
             .sheet(isPresented: $isShowingDeleteAccount) {
                 DeleteAccountView(onDeleted: onSignOut)
+            }
+            .sheet(isPresented: $isShowingAIConsent) {
+                AIDataConsentView(
+                    isAlreadyAllowed: hasAIConsent,
+                    onAllow: {
+                        hasAIConsent = true
+                        isShowingAIConsent = false
+                    },
+                    onDecline: {
+                        hasAIConsent = false
+                        isShowingAIConsent = false
+                    }
+                )
             }
             .task { await loadDocs() }
             .refreshable { await loadDocs() }

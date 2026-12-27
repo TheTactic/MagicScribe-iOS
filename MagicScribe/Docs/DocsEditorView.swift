@@ -57,6 +57,13 @@ struct DocsEditorView: View {
     @State private var dreamBurst = 0
     @State private var isShowingFormatSheet = false
     @State private var isShowingMagicCommands = false
+
+    // MARK: AI data consent (Guideline 5.1.2(i)) — asked before the first
+    // Dictate / Voice Edit; the tapped action resumes once allowed.
+    private enum PendingAIAction { case dictate, voiceEdit }
+    @AppStorage(AIDataConsent.storageKey) private var hasAIConsent = false
+    @State private var isShowingAIConsent = false
+    @State private var pendingAIAction: PendingAIAction?
     @State private var showSaveConfetti = false
 
     // MARK: Autosave — debounce 1.2s after the last edit, matching web's
@@ -122,6 +129,43 @@ struct DocsEditorView: View {
             .task(id: dictationLanguage) {
                 await LivePreviewTranscriber.prepareModel(language: dictationLanguage.rawValue)
             }
+            .sheet(isPresented: $isShowingAIConsent, onDismiss: resumePendingAIAction) {
+                AIDataConsentView(
+                    isAlreadyAllowed: false,
+                    onAllow: {
+                        hasAIConsent = true
+                        isShowingAIConsent = false
+                    },
+                    onDecline: {
+                        pendingAIAction = nil
+                        isShowingAIConsent = false
+                    }
+                )
+            }
+    }
+
+    /// Returns true (and asks) when the user hasn't agreed to AI data
+    /// sharing yet; the caller should stop and let the sheet's onDismiss
+    /// resume the action if they allow it.
+    private func needsAIConsent(for action: PendingAIAction) -> Bool {
+        guard !hasAIConsent else { return false }
+        pendingAIAction = action
+        isShowingAIConsent = true
+        return true
+    }
+
+    private func resumePendingAIAction() {
+        guard hasAIConsent, let action = pendingAIAction else {
+            pendingAIAction = nil
+            return
+        }
+        pendingAIAction = nil
+        Task {
+            switch action {
+            case .dictate: await toggleDictation()
+            case .voiceEdit: await toggleVoiceEdit()
+            }
+        }
     }
 
     private var editorBody: some View {
@@ -655,6 +699,7 @@ struct DocsEditorView: View {
         if isDictating {
             dictationController?.stop()
         } else {
+            guard !needsAIConsent(for: .dictate) else { return }
             errorMessage = nil
             let controller = ContinuousDictationController(
                 formattingState: formattingState,
@@ -751,6 +796,7 @@ struct DocsEditorView: View {
                 errorMessage = message
             }
         } else {
+            guard !needsAIConsent(for: .voiceEdit) else { return }
             errorMessage = nil
             let controller = VoiceEditController(
                 context: isOnboardingDemo ? "ios_onboarding_demo_docs" : nil,
